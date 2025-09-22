@@ -1195,3 +1195,62 @@ data "google_compute_global_address" "private_ip_alloc" {
 }
 `, context)
 }
+
+func TestAccAlloydbInstance_c4aSingleCpuMachineType(t *testing.T) {
+	t.Parallel()
+
+	random_suffix := acctest.RandString(t, 10)
+	context := map[string]interface{}{
+		"network_name":  acctest.BootstrapSharedServiceNetworkingConnection(t, "alloydb-c4a"),
+		"random_suffix": random_suffix,
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckAlloydbInstanceDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccAlloydbInstance_c4aSingleCpuMachineType(context),
+			},
+			{
+				ResourceName:            "google_alloydb_instance.c4a_single_cpu",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"cluster", "instance_id", "reconciling", "update_time"},
+			},
+		},
+	})
+}
+
+func testAccAlloydbInstance_c4aSingleCpuMachineType(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_alloydb_instance" "c4a_single_cpu" {
+  cluster       = google_alloydb_cluster.default.name
+  instance_id   = "tf-test-c4a-single-cpu%{random_suffix}"
+  instance_type = "PRIMARY"
+
+  machine_config {
+    cpu_count = 1
+    machine_type = "c4a-highmem-1"
+  }
+}
+
+resource "google_alloydb_cluster" "default" {
+  cluster_id = "tf-test-alloydb-cluster%{random_suffix}"
+  location   = "us-central1"
+  network_config {
+    network = data.google_compute_network.default.id
+  }
+  initial_user {
+    password = "tf-test-alloydb-cluster%{random_suffix}"
+  }
+
+  deletion_protection = false
+}
+
+data "google_compute_network" "default" {
+  name = "%{network_name}"
+}
+`, context)
+}

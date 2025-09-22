@@ -84,6 +84,53 @@ resource "google_service_networking_connection" "vpc_connection" {
   reserved_peering_ranges = [google_compute_global_address.private_ip_alloc.name]
 }
 ```
+## Example Usage - Alloydb Instance C4A ARM Single CPU
+
+
+```hcl
+resource "google_alloydb_cluster" "default" {
+  cluster_id = "alloydb-cluster"
+  location   = "us-central1"
+  network_config {
+    network = google_compute_network.default.id
+  }
+
+  deletion_protection = false
+}
+
+resource "google_alloydb_instance" "c4a_instance" {
+  cluster       = google_alloydb_cluster.default.name
+  instance_id   = "alloydb-instance-c4a"
+  instance_type = "PRIMARY"
+
+  machine_config {
+    cpu_count = 1
+    machine_type = "c4a-highmem-1"
+  }
+
+  depends_on = [google_service_networking_connection.vpc_connection]
+}
+
+data "google_project" "project" {}
+
+resource "google_compute_network" "default" {
+  name = "alloydb-network"
+}
+
+resource "google_compute_global_address" "private_ip_alloc" {
+  name          =  "alloydb-cluster"
+  address_type  = "INTERNAL"
+  purpose       = "VPC_PEERING"
+  prefix_length = 16
+  network       = google_compute_network.default.id
+}
+
+resource "google_service_networking_connection" "vpc_connection" {
+  network                 = google_compute_network.default.id
+  service                 = "servicenetworking.googleapis.com"
+  reserved_peering_ranges = [google_compute_global_address.private_ip_alloc.name]
+}
+```
 ## Example Usage - Alloydb Secondary Instance Basic
 
 
@@ -352,7 +399,8 @@ The following arguments are supported:
 * `machine_type` -
   (Optional)
   Machine type of the VM instance.
-  E.g. "n2-highmem-4", "n2-highmem-8", "c4a-highmem-4-lssd".
+  E.g. "n2-highmem-4", "n2-highmem-8", "c4a-highmem-1", "c4a-highmem-4-lssd".
+  C4A ARM-based machines support configurations from 1 vCPU (c4a-highmem-1) up to 72 vCPUs.
   `cpu_count` must match the number of vCPUs in the machine type.
 
 <a name="nested_client_connection_config"></a>The `client_connection_config` block supports:
